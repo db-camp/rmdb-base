@@ -40,5 +40,8 @@
 # debug information files
 *.dwo
 
+# Build directory
+build/
+
 # macOS
 .DS_Store
