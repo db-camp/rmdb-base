@@ -39,9 +39,15 @@ class ProjectionExecutor : public AbstractExecutor {
         len_ = curr_offset;
     }
 
+    const std::vector<ColMeta> &cols() const override { return cols_; }
+
+    size_t tupleLen() const override { return len_; }
+
     void beginTuple() override {}
 
     void nextTuple() override {}
+
+    bool is_end() const override { return true; }
 
     std::unique_ptr<RmRecord> Next() override {
         return nullptr;

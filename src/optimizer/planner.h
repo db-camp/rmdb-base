@@ -17,7 +17,6 @@ See the Mulan PSL v2 for more details. */
 #include <vector>
 
 #include "execution/execution_defs.h"
-#include "execution/execution_manager.h"
 #include "record/rm.h"
 #include "system/sm.h"
 #include "common/context.h"
@@ -25,6 +24,17 @@ See the Mulan PSL v2 for more details. */
 #include "parser/parser.h"
 #include "common/common.h"
 #include "analyze/analyze.h"
+
+class plannerInfo{
+    public:
+    std::shared_ptr<ast::SelectStmt> parse;
+    std::vector<Condition> where_conds;
+    std::vector<TabCol> sel_cols;
+    std::shared_ptr<Plan> plan;
+    std::vector<std::shared_ptr<Plan>> table_scan_executors;
+    std::vector<SetClause> set_clauses;
+    plannerInfo(std::shared_ptr<ast::SelectStmt> parse_):parse(std::move(parse_)){}
+};
 
 class Planner {
    private:

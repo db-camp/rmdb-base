@@ -25,23 +25,35 @@ See the Mulan PSL v2 for more details. */
 #include "executor_abstract.h"
 #include "transaction/transaction_manager.h"
 #include "optimizer/planner.h"
+#include "ddl_executor.h"
+#include "command_executor.h"
+#include "result_formatter.h"
 
 class Planner;
 
 class QlManager {
    private:
-    SmManager *sm_manager_;
-    TransactionManager *txn_mgr_;
-    Planner *planner_;
+    DDLExecutor ddl_;
+    CommandExecutor cmd_;
 
    public:
-    QlManager(SmManager *sm_manager, TransactionManager *txn_mgr, Planner *planner) 
-        : sm_manager_(sm_manager),  txn_mgr_(txn_mgr), planner_(planner) {}
+    QlManager(SmManager *sm_manager, TransactionManager *txn_mgr, Planner *planner)
+        : ddl_(sm_manager), cmd_(sm_manager, txn_mgr, planner) {}
 
-    void run_mutli_query(std::shared_ptr<Plan> plan, Context *context);
-    void run_cmd_utility(std::shared_ptr<Plan> plan, txn_id_t *txn_id, Context *context);
+    void run_mutli_query(std::shared_ptr<Plan> plan, Context *context) {
+        ddl_.execute(plan, context);
+    }
+
+    void run_cmd_utility(std::shared_ptr<Plan> plan, txn_id_t *txn_id, Context *context) {
+        cmd_.execute(plan, txn_id, context);
+    }
+
     void select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, std::vector<TabCol> sel_cols,
-                        Context *context);
+                        Context *context) {
+        ResultFormatter::format_select(executorTreeRoot.get(), sel_cols, context);
+    }
 
-    void run_dml(std::unique_ptr<AbstractExecutor> exec);
+    void run_dml(std::unique_ptr<AbstractExecutor> exec) {
+        exec->Next();
+    }
 };

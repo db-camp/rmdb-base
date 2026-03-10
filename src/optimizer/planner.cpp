@@ -29,7 +29,7 @@ bool Planner::get_index_cols(std::string tab_name, std::vector<Condition> curr_c
         if(cond.is_rhs_val && cond.op == OP_EQ && cond.lhs_col.tab_name.compare(tab_name) == 0)
             index_col_names.push_back(cond.lhs_col.col_name);
     }
-    TabMeta& tab = sm_manager_->db_.get_table(tab_name);
+    TabMeta& tab = sm_manager_->get_table(tab_name);
     if(tab.is_index(index_col_names)) return true;
     return false;
 }
@@ -272,7 +272,7 @@ std::shared_ptr<Plan> Planner::generate_sort_plan(std::shared_ptr<Query> query, 
     std::vector<ColMeta> all_cols;
     for (auto &sel_tab_name : tables) {
         // 这里db_不能写成get_db(), 注意要传指针
-        const auto &sel_tab_cols = sm_manager_->db_.get_table(sel_tab_name).cols;
+        const auto &sel_tab_cols = sm_manager_->get_table(sel_tab_name).cols;
         all_cols.insert(all_cols.end(), sel_tab_cols.begin(), sel_tab_cols.end());
     }
     TabCol sel_col;

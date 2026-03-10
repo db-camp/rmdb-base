@@ -13,20 +13,48 @@ See the Mulan PSL v2 for more details. */
 #include "transaction/transaction.h"
 #include "transaction/concurrency/lock_manager.h"
 #include "recovery/log_manager.h"
+#include "common/config.h"
 
-// class TransactionManager;
+#include <cstring>
+
+class OutputWriter;
+
+class ResponseBuffer {
+public:
+    char* data;
+    int* offset;
+    bool ellipsis = false;
+
+    ResponseBuffer(char* data_, int* offset_) : data(data_), offset(offset_) {}
+
+    void append(const char* src, size_t len) {
+        if (!ellipsis && *offset + static_cast<int>(len) < BUFFER_LENGTH) {
+            memcpy(data + *offset, src, len);
+            *offset += len;
+        } else {
+            ellipsis = true;
+        }
+    }
+};
 
 // used for data_send
 static int const_offset = -1;
 
 class Context {
 public:
-    Context (LockManager *lock_mgr, LogManager *log_mgr, 
+    Context (LockManager *lock_mgr, LogManager *log_mgr,
             Transaction *txn, char *data_send = nullptr, int *offset = &const_offset)
         : lock_mgr_(lock_mgr), log_mgr_(log_mgr), txn_(txn),
           data_send_(data_send), offset_(offset) {
             ellipsis_ = false;
+            if (data_send && offset) {
+                response_ = new ResponseBuffer(data_send, offset);
+            }
           }
+
+    ~Context() {
+        delete response_;
+    }
 
     // TransactionManager *txn_mgr_;
     LockManager *lock_mgr_;
@@ -35,4 +63,6 @@ public:
     char *data_send_;
     int *offset_;
     bool ellipsis_;
+    OutputWriter *output_ = nullptr;
+    ResponseBuffer *response_ = nullptr;
 };

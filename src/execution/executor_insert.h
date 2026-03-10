@@ -23,19 +23,27 @@ class InsertExecutor : public AbstractExecutor {
     std::string tab_name_;          // 表名称
     Rid rid_;                       // 插入的位置，由于系统默认插入时不指定位置，因此当前rid_在插入后才赋值
     SmManager *sm_manager_;
+    bool done_ = false;
+
+    static const inline std::vector<ColMeta> empty_cols_{};
 
    public:
     InsertExecutor(SmManager *sm_manager, const std::string &tab_name, std::vector<Value> values, Context *context) {
         sm_manager_ = sm_manager;
-        tab_ = sm_manager_->db_.get_table(tab_name);
+        tab_ = sm_manager_->get_table(tab_name);
         values_ = values;
         tab_name_ = tab_name;
         if (values.size() != tab_.cols.size()) {
             throw InvalidValueCountError();
         }
-        fh_ = sm_manager_->fhs_.at(tab_name).get();
+        fh_ = sm_manager_->get_file_handle(tab_name);
         context_ = context;
     };
+
+    const std::vector<ColMeta> &cols() const override { return empty_cols_; }
+    void beginTuple() override { done_ = false; }
+    void nextTuple() override { done_ = true; }
+    bool is_end() const override { return done_; }
 
     std::unique_ptr<RmRecord> Next() override {
         // Make record buffer
@@ -55,7 +63,7 @@ class InsertExecutor : public AbstractExecutor {
         // Insert into index
         for(size_t i = 0; i < tab_.indexes.size(); ++i) {
             auto& index = tab_.indexes[i];
-            auto ih = sm_manager_->ihs_.at(sm_manager_->get_ix_manager()->get_index_name(tab_name_, index.cols)).get();
+            auto ih = sm_manager_->get_index_handle(sm_manager_->get_ix_manager()->get_index_name(tab_name_, index.cols));
             char* key = new char[index.col_tot_len];
             int offset = 0;
             for(size_t i = 0; i < index.col_num; ++i) {

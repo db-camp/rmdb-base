@@ -19,6 +19,12 @@ See the Mulan PSL v2 for more details. */
 #include "record/rm_defs.h"
 
 
+struct ColDef {
+    std::string name;  // Column name
+    ColType type;      // Type of column
+    int len;           // Length of column
+};
+
 struct TabCol {
     std::string tab_name;
     std::string col_name;

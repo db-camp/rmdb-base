@@ -13,6 +13,9 @@ See the Mulan PSL v2 for more details. */
 #include "defs.h"
 #include "storage/buffer_pool_manager.h"
 
+#include <vector>
+#include <cstring>
+
 constexpr int RM_NO_PAGE = -1;
 constexpr int RM_FILE_HDR_PAGE = 0;
 constexpr int RM_FIRST_RECORD_PAGE = 1;
@@ -46,39 +49,37 @@ struct RmPageHdr {
 
 /* 表中的记录 */
 struct RmRecord {
-    char* data;  // 记录的数据
+    char* data;  // 记录的数据（指向 buf_ 内部）
     int size;    // 记录的大小
-    bool allocated_ = false;    // 是否已经为数据分配空间
 
-    RmRecord() = default;
+    RmRecord() : data(nullptr), size(0) {}
 
-    RmRecord(const RmRecord& other) {
-        size = other.size;
-        data = new char[size];
-        memcpy(data, other.data, size);
-        allocated_ = true;
-    };
-
-
-    RmRecord &operator=(const RmRecord& other) {
-        size = other.size;
-        data = new char[size];
-        memcpy(data, other.data, size);
-        allocated_ = true;
-        return *this;
-    };
-
-    RmRecord(int size_) {
-        size = size_;
-        data = new char[size_];
-        allocated_ = true;
+    RmRecord(const RmRecord& other) : size(other.size), buf_(other.size) {
+        if (other.data) {
+            memcpy(buf_.data(), other.data, size);
+        }
+        data = buf_.data();
     }
 
-    RmRecord(int size_, char* data_) {
-        size = size_;
-        data = new char[size_];
-        memcpy(data, data_, size_);
-        allocated_ = true;
+    RmRecord &operator=(const RmRecord& other) {
+        if (this != &other) {
+            size = other.size;
+            buf_.resize(size);
+            if (other.data) {
+                memcpy(buf_.data(), other.data, size);
+            }
+            data = buf_.data();
+        }
+        return *this;
+    }
+
+    RmRecord(int size_) : size(size_), buf_(size_) {
+        data = buf_.data();
+    }
+
+    RmRecord(int size_, char* data_) : size(size_), buf_(size_) {
+        memcpy(buf_.data(), data_, size_);
+        data = buf_.data();
     }
 
     void SetData(char* data_) {
@@ -87,18 +88,13 @@ struct RmRecord {
 
     void Deserialize(const char* data_) {
         size = *reinterpret_cast<const int*>(data_);
-        if(allocated_) {
-            delete[] data;
-        }
-        data = new char[size];
-        memcpy(data, data_ + sizeof(int), size);
+        buf_.resize(size);
+        memcpy(buf_.data(), data_ + sizeof(int), size);
+        data = buf_.data();
     }
 
-    ~RmRecord() {
-        if(allocated_) {
-            delete[] data;
-        }
-        allocated_ = false;
-        data = nullptr;
-    }
+    ~RmRecord() = default;
+
+private:
+    std::vector<char> buf_;
 };

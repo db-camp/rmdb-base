@@ -35,8 +35,8 @@ class SeqScanExecutor : public AbstractExecutor {
         sm_manager_ = sm_manager;
         tab_name_ = std::move(tab_name);
         conds_ = std::move(conds);
-        TabMeta &tab = sm_manager_->db_.get_table(tab_name_);
-        fh_ = sm_manager_->fhs_.at(tab_name_).get();
+        TabMeta &tab = sm_manager_->get_table(tab_name_);
+        fh_ = sm_manager_->get_file_handle(tab_name_);
         cols_ = tab.cols;
         len_ = cols_.back().offset + cols_.back().len;
 
@@ -44,6 +44,10 @@ class SeqScanExecutor : public AbstractExecutor {
 
         fed_conds_ = conds_;
     }
+
+    const std::vector<ColMeta> &cols() const override { return cols_; }
+
+    size_t tupleLen() const override { return len_; }
 
     void beginTuple() override {
         
@@ -56,6 +60,8 @@ class SeqScanExecutor : public AbstractExecutor {
     std::unique_ptr<RmRecord> Next() override {
         return nullptr;
     }
+
+    bool is_end() const override { return true; }
 
     Rid &rid() override { return rid_; }
 };

@@ -19,6 +19,23 @@ See the Mulan PSL v2 for more details. */
 
 #include "parser/parser.h"
 
+// Statement types (DDL/DML/utility)
+enum class StmtType {
+    HELP, SHOW_TABLE, DESC_TABLE,
+    CREATE_TABLE, DROP_TABLE, CREATE_INDEX, DROP_INDEX,
+    INSERT, UPDATE, DELETE, SELECT,
+    TXN_BEGIN, TXN_COMMIT, TXN_ABORT, TXN_ROLLBACK,
+    SET_KNOB
+};
+
+// Physical operator types
+enum class PhysicalOp {
+    SEQ_SCAN, INDEX_SCAN,
+    NESTED_LOOP_JOIN, SORT_MERGE_JOIN,
+    SORT, PROJECTION
+};
+
+// deprecated: original mixed enum, kept for compatibility
 typedef enum PlanTag{
     T_Invalid = 1,
     T_Help,
@@ -45,12 +62,22 @@ typedef enum PlanTag{
     T_Projection
 } PlanTag;
 
+// Portal dispatch tags
+typedef enum portalTag{
+    PORTAL_Invalid_Query = 0,
+    PORTAL_ONE_SELECT,
+    PORTAL_DML_WITHOUT_SELECT,
+    PORTAL_MULTI_QUERY,
+    PORTAL_CMD_UTILITY
+} portalTag;
+
 // 查询执行计划
 class Plan
 {
 public:
     PlanTag tag;
     virtual ~Plan() = default;
+    virtual portalTag get_portal_tag() const = 0;
 };
 
 class ScanPlan : public Plan
@@ -61,22 +88,28 @@ class ScanPlan : public Plan
             Plan::tag = tag;
             tab_name_ = std::move(tab_name);
             conds_ = std::move(conds);
-            TabMeta &tab = sm_manager->db_.get_table(tab_name_);
+            TabMeta &tab = sm_manager->get_table(tab_name_);
             cols_ = tab.cols;
             len_ = cols_.back().offset + cols_.back().len;
             fed_conds_ = conds_;
             index_col_names_ = index_col_names;
-        
+
         }
         ~ScanPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_Invalid_Query; }
+        PhysicalOp physical_op() const {
+            return (tag == T_SeqScan) ? PhysicalOp::SEQ_SCAN : PhysicalOp::INDEX_SCAN;
+        }
+
         // 以下变量同ScanExecutor中的变量
-        std::string tab_name_;                     
-        std::vector<ColMeta> cols_;                
-        std::vector<Condition> conds_;             
-        size_t len_;                               
+        std::string tab_name_;
+        std::vector<ColMeta> cols_;
+        std::vector<Condition> conds_;
+        size_t len_;
         std::vector<Condition> fed_conds_;
         std::vector<std::string> index_col_names_;
-    
+
 };
 
 class JoinPlan : public Plan
@@ -91,6 +124,12 @@ class JoinPlan : public Plan
             type = INNER_JOIN;
         }
         ~JoinPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_Invalid_Query; }
+        PhysicalOp physical_op() const {
+            return (tag == T_NestLoop) ? PhysicalOp::NESTED_LOOP_JOIN : PhysicalOp::SORT_MERGE_JOIN;
+        }
+
         // 左节点
         std::shared_ptr<Plan> left_;
         // 右节点
@@ -111,9 +150,12 @@ class ProjectionPlan : public Plan
             sel_cols_ = std::move(sel_cols);
         }
         ~ProjectionPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_Invalid_Query; }
+
         std::shared_ptr<Plan> subplan_;
         std::vector<TabCol> sel_cols_;
-        
+
 };
 
 class SortPlan : public Plan
@@ -127,13 +169,16 @@ class SortPlan : public Plan
             is_desc_ = is_desc;
         }
         ~SortPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_Invalid_Query; }
+
         std::shared_ptr<Plan> subplan_;
         TabCol sel_col_;
         bool is_desc_;
-        
+
 };
 
-// dml语句，包括insert; delete; update; select语句　
+// dml语句，包括insert; delete; update; select语句
 class DMLPlan : public Plan
 {
     public:
@@ -149,6 +194,11 @@ class DMLPlan : public Plan
             set_clauses_ = std::move(set_clauses);
         }
         ~DMLPlan(){}
+
+        portalTag get_portal_tag() const override {
+            return (tag == T_select) ? PORTAL_ONE_SELECT : PORTAL_DML_WITHOUT_SELECT;
+        }
+
         std::shared_ptr<Plan> subplan_;
         std::string tab_name_;
         std::vector<Value> values_;
@@ -168,6 +218,9 @@ class DDLPlan : public Plan
             tab_col_names_ = std::move(col_names);
         }
         ~DDLPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_MULTI_QUERY; }
+
         std::string tab_name_;
         std::vector<std::string> tab_col_names_;
         std::vector<ColDef> cols_;
@@ -180,9 +233,12 @@ class OtherPlan : public Plan
         OtherPlan(PlanTag tag, std::string tab_name)
         {
             Plan::tag = tag;
-            tab_name_ = std::move(tab_name);            
+            tab_name_ = std::move(tab_name);
         }
         ~OtherPlan(){}
+
+        portalTag get_portal_tag() const override { return PORTAL_CMD_UTILITY; }
+
         std::string tab_name_;
 };
 
@@ -195,18 +251,9 @@ class SetKnobPlan : public Plan
             set_knob_type_ = knob_type;
             bool_value_ = bool_value;
         }
+
+        portalTag get_portal_tag() const override { return PORTAL_CMD_UTILITY; }
+
     ast::SetKnobType set_knob_type_;
     bool bool_value_;
-};
-
-class plannerInfo{
-    public:
-    std::shared_ptr<ast::SelectStmt> parse;
-    std::vector<Condition> where_conds;
-    std::vector<TabCol> sel_cols;
-    std::shared_ptr<Plan> plan;
-    std::vector<std::shared_ptr<Plan>> table_scan_executors;
-    std::vector<SetClause> set_clauses;
-    plannerInfo(std::shared_ptr<ast::SelectStmt> parse_):parse(std::move(parse_)){}
-
 };

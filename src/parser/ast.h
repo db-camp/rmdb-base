@@ -16,6 +16,7 @@ See the Mulan PSL v2 for more details. */
 enum JoinType {
     INNER_JOIN, LEFT_JOIN, RIGHT_JOIN, FULL_JOIN
 };
+
 namespace ast {
 
 enum SvType {

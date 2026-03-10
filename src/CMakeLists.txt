@@ -12,13 +12,14 @@ add_subdirectory(common)
 add_subdirectory(replacer)
 add_subdirectory(transaction)
 add_subdirectory(recovery)
+add_subdirectory(server)
 add_subdirectory(test)
 
-
-target_link_libraries(parser execution pthread)
+# parser only needs pthread, not execution
+target_link_libraries(parser pthread)
 
 add_executable(rmdb rmdb.cpp)
-target_link_libraries(rmdb parser execution readline pthread planner analyze)
+target_link_libraries(rmdb server parser execution readline pthread planner analyze)
 
 # unit_test
 add_executable(unit_test unit_test.cpp)

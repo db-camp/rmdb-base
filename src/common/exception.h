@@ -15,8 +15,9 @@ See the Mulan PSL v2 for more details. */
 #include <cstdlib>
 #include <iostream>
 #include <memory>
-#include <stdexcept>
 #include <string>
+
+#include "errors.h"
 
 
 /** ExceptionType 是我们系统中可能抛出的所有异常类型。 */
@@ -47,14 +48,14 @@ enum class ExceptionType {
 
 extern std::atomic<bool> global_disable_execution_exception_print;
 
-class Exception : public std::runtime_error {
+class Exception : public RMDBError {
  public:
   /**
    * 构造一个新的 Exception 实例。
    * @param message 异常消息
    */
   explicit Exception(const std::string &message, bool print = true)
-      : std::runtime_error(message), type_(ExceptionType::INVALID) {
+      : RMDBError(message), type_(ExceptionType::INVALID) {
 #ifndef NDEBUG
     if (print) {
       std::string exception_message = "Message :: " + message + "\n";
@@ -69,7 +70,7 @@ class Exception : public std::runtime_error {
    * @param message 异常消息
    */
   Exception(ExceptionType exception_type, const std::string &message, bool print = true)
-      : std::runtime_error(message), type_(exception_type) {
+      : RMDBError(message), type_(exception_type) {
 #ifndef NDEBUG
     if (print && !global_disable_execution_exception_print.load()) {
       std::string exception_message =

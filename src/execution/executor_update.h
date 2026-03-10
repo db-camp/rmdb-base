@@ -24,6 +24,9 @@ class UpdateExecutor : public AbstractExecutor {
     std::string tab_name_;
     std::vector<SetClause> set_clauses_;
     SmManager *sm_manager_;
+    bool done_ = false;
+
+    static const inline std::vector<ColMeta> empty_cols_{};
 
    public:
     UpdateExecutor(SmManager *sm_manager, const std::string &tab_name, std::vector<SetClause> set_clauses,
@@ -31,12 +34,18 @@ class UpdateExecutor : public AbstractExecutor {
         sm_manager_ = sm_manager;
         tab_name_ = tab_name;
         set_clauses_ = set_clauses;
-        tab_ = sm_manager_->db_.get_table(tab_name);
-        fh_ = sm_manager_->fhs_.at(tab_name).get();
+        tab_ = sm_manager_->get_table(tab_name);
+        fh_ = sm_manager_->get_file_handle(tab_name);
         conds_ = conds;
         rids_ = rids;
         context_ = context;
     }
+
+    const std::vector<ColMeta> &cols() const override { return empty_cols_; }
+    void beginTuple() override { done_ = false; }
+    void nextTuple() override { done_ = true; }
+    bool is_end() const override { return done_; }
+
     std::unique_ptr<RmRecord> Next() override {
         
         return nullptr;
