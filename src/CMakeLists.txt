@@ -1,6 +1,7 @@
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(analyze)
+add_subdirectory(lsm)
 add_subdirectory(record)
 add_subdirectory(index)
 add_subdirectory(system)
@@ -19,8 +20,8 @@ add_subdirectory(test)
 target_link_libraries(parser pthread)
 
 add_executable(rmdb rmdb.cpp)
-target_link_libraries(rmdb server parser execution readline pthread planner analyze)
+target_link_libraries(rmdb server parser execution readline pthread planner analyze lsm storage lru_replacer)
 
 # unit_test
 add_executable(unit_test unit_test.cpp)
-target_link_libraries(unit_test storage lru_replacer record gtest_main)  # add gtest
+target_link_libraries(unit_test storage lru_replacer record lsm gtest_main)

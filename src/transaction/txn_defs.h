@@ -78,8 +78,7 @@ class LockDataId {
         assert(type == LockDataType::TABLE);
         fd_ = fd;
         type_ = type;
-        rid_.page_no = -1;
-        rid_.slot_no = -1;
+        rid_ = Rid(-1);
     }
 
     /* 行级锁 */
@@ -92,12 +91,11 @@ class LockDataId {
 
     inline int64_t Get() const {
         if (type_ == LockDataType::TABLE) {
-            // fd_
             return static_cast<int64_t>(fd_);
         } else {
-            // fd_, rid_.page_no, rid.slot_no
-            return ((static_cast<int64_t>(type_)) << 63) | ((static_cast<int64_t>(fd_)) << 31) |
-                   ((static_cast<int64_t>(rid_.page_no)) << 16) | rid_.slot_no;
+            return ((static_cast<int64_t>(type_)) << 63) |
+                   ((static_cast<int64_t>(fd_)) << 40) |
+                   (rid_.row_id & 0xFFFFFFFFFF);  // lower 40 bits
         }
     }
 

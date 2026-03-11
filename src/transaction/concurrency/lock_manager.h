@@ -10,6 +10,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include <list>
 #include <mutex>
 #include <condition_variable>
 #include "transaction/transaction.h"

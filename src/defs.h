@@ -29,14 +29,14 @@ std::istream &operator>>(std::istream &is, T &enum_val) {
 }
 
 struct Rid {
-    int page_no;
-    int slot_no;
+    int64_t row_id;
 
-    friend bool operator==(const Rid &x, const Rid &y) {
-        return x.page_no == y.page_no && x.slot_no == y.slot_no;
-    }
+    Rid() : row_id(-1) {}
+    explicit Rid(int64_t id) : row_id(id) {}
 
+    friend bool operator==(const Rid &x, const Rid &y) { return x.row_id == y.row_id; }
     friend bool operator!=(const Rid &x, const Rid &y) { return !(x == y); }
+    friend bool operator<(const Rid &x, const Rid &y) { return x.row_id < y.row_id; }
 };
 
 enum ColType {

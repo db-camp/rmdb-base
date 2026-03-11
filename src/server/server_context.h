@@ -19,8 +19,10 @@ See the Mulan PSL v2 for more details. */
 #include "portal.h"
 #include "analyze/analyze.h"
 #include "server/output_writer.h"
+#include "lsm/lsm_engine.h"
 
 struct ServerContext {
+    std::unique_ptr<lsm::LsmEngine> lsm_engine;
     std::unique_ptr<DiskManager> disk_manager;
     std::unique_ptr<BufferPoolManager> buffer_pool_manager;
     std::unique_ptr<RmManager> rm_manager;
@@ -40,11 +42,14 @@ struct ServerContext {
     std::mutex parser_mutex;
 
     explicit ServerContext() {
+        // LSM engine is the primary storage; path will be set when opening DB
+        lsm_engine = std::make_unique<lsm::LsmEngine>("lsm_data");
+
         disk_manager = std::make_unique<DiskManager>();
         buffer_pool_manager = std::make_unique<BufferPoolManager>(BUFFER_POOL_SIZE, disk_manager.get());
-        rm_manager = std::make_unique<RmManager>(disk_manager.get(), buffer_pool_manager.get());
-        ix_manager = std::make_unique<IxManager>(disk_manager.get(), buffer_pool_manager.get());
-        sm_manager = std::make_unique<SmManager>(disk_manager.get(), buffer_pool_manager.get(), rm_manager.get(), ix_manager.get());
+        rm_manager = std::make_unique<RmManager>(lsm_engine.get());
+        ix_manager = std::make_unique<IxManager>(lsm_engine.get());
+        sm_manager = std::make_unique<SmManager>(rm_manager.get(), ix_manager.get(), lsm_engine.get());
         lock_manager = std::make_unique<LockManager>();
         txn_manager = std::make_unique<TransactionManager>(lock_manager.get(), sm_manager.get());
         planner = std::make_unique<Planner>(sm_manager.get());

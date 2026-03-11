@@ -10,29 +10,25 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include <memory>
 #include "ix_defs.h"
-#include "ix_index_handle.h"
+#include "lsm/lsm_iterator.h"
+#include "lsm/key_encoding.h"
 
-// class IxIndexHandle;
-
-// 用于遍历叶子结点
-// 用于直接遍历叶子结点，而不用findleafpage来得到叶子结点
-// TODO：对page遍历时，要加上读锁
 class IxScan : public RecScan {
-    const IxIndexHandle *ih_;
-    Iid iid_;  // 初始为lower（用于遍历的指针）
-    Iid end_;  // 初始为upper
-    BufferPoolManager *bpm_;
-
-   public:
-    IxScan(const IxIndexHandle *ih, const Iid &lower, const Iid &upper, BufferPoolManager *bpm)
-        : ih_(ih), iid_(lower), end_(upper), bpm_(bpm) {}
+public:
+    IxScan(std::unique_ptr<lsm::LsmIterator> iter, int index_id, int col_tot_len)
+        : iter_(std::move(iter)), index_id_(index_id), col_tot_len_(col_tot_len) {}
 
     void next() override;
-
-    bool is_end() const override { return iid_ == end_; }
-
+    bool is_end() const override;
     Rid rid() const override;
 
-    const Iid &iid() const { return iid_; }
+    // Get the raw index key (col values portion) for condition checking
+    std::string get_key() const;
+
+private:
+    std::unique_ptr<lsm::LsmIterator> iter_;
+    int index_id_;
+    int col_tot_len_;
 };

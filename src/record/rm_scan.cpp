@@ -11,37 +11,34 @@ See the Mulan PSL v2 for more details. */
 #include "rm_scan.h"
 #include "rm_file_handle.h"
 
-/**
- * @brief 初始化file_handle和rid
- * @param file_handle
- */
-RmScan::RmScan(const RmFileHandle *file_handle) : file_handle_(file_handle) {
-    // Todo:
-    // 初始化file_handle和rid（指向第一个存放了记录的位置）
-
+RmScan::RmScan(const RmFileHandle* file_handle)
+    : table_id_(file_handle->get_table_id()), end_(false) {
+    auto start = lsm::record_key_prefix(table_id_);
+    auto end = lsm::record_key_prefix_end(table_id_);
+    iter_ = file_handle->engine_->scan(start, end);
+    if (iter_ && iter_->valid()) {
+        auto [tid, row_id] = lsm::decode_record_key(iter_->key());
+        rid_ = Rid(row_id);
+    } else {
+        end_ = true;
+    }
 }
 
-/**
- * @brief 找到文件中下一个存放了记录的位置
- */
 void RmScan::next() {
-    // Todo:
-    // 找到文件中下一个存放了记录的非空闲位置，用rid_来指向这个位置
-
+    if (end_) return;
+    iter_->next();
+    if (iter_->valid()) {
+        auto [tid, row_id] = lsm::decode_record_key(iter_->key());
+        rid_ = Rid(row_id);
+    } else {
+        end_ = true;
+    }
 }
 
-/**
- * @brief ​ 判断是否到达文件末尾
- */
 bool RmScan::is_end() const {
-    // Todo: 修改返回值
-
-    return false;
+    return end_;
 }
 
-/**
- * @brief RmScan内部存放的rid
- */
 Rid RmScan::rid() const {
     return rid_;
 }

@@ -60,8 +60,8 @@ class Transaction {
         : state_(TransactionState::DEFAULT), isolation_level_(isolation_level), txn_id_(txn_id) {
         write_set_ = std::make_shared<std::deque<WriteRecord *>>();
         lock_set_ = std::make_shared<std::unordered_set<LockDataId>>();
-        index_latch_page_set_ = std::make_shared<std::deque<Page *>>();
-        index_deleted_page_set_ = std::make_shared<std::deque<Page*>>();
+        index_latch_page_set_ = std::make_shared<std::deque<void *>>();
+        index_deleted_page_set_ = std::make_shared<std::deque<void*>>();
         prev_lsn_ = INVALID_LSN;
         thread_id_ = std::this_thread::get_id();
     }
@@ -89,11 +89,11 @@ class Transaction {
     inline std::shared_ptr<std::deque<WriteRecord *>> get_write_set() { return write_set_; }  
     inline void append_write_record(WriteRecord* write_record) { write_set_->push_back(write_record); }
 
-    inline std::shared_ptr<std::deque<Page*>> get_index_deleted_page_set() { return index_deleted_page_set_; }
-    inline void append_index_deleted_page(Page* page) { index_deleted_page_set_->push_back(page); }
+    inline std::shared_ptr<std::deque<void*>> get_index_deleted_page_set() { return index_deleted_page_set_; }
+    inline void append_index_deleted_page(void* page) { index_deleted_page_set_->push_back(page); }
 
-    inline std::shared_ptr<std::deque<Page*>> get_index_latch_page_set() { return index_latch_page_set_; }
-    inline void append_index_latch_page_set(Page* page) { index_latch_page_set_->push_back(page); }
+    inline std::shared_ptr<std::deque<void*>> get_index_latch_page_set() { return index_latch_page_set_; }
+    inline void append_index_latch_page_set(void* page) { index_latch_page_set_->push_back(page); }
 
     inline std::shared_ptr<std::unordered_set<LockDataId>> get_lock_set() { return lock_set_; }
 
@@ -135,8 +135,8 @@ class Transaction {
 
     std::shared_ptr<std::deque<WriteRecord *>> write_set_;  // 事务包含的所有写操作
     std::shared_ptr<std::unordered_set<LockDataId>> lock_set_;  // 事务申请的所有锁
-    std::shared_ptr<std::deque<Page*>> index_latch_page_set_;          // 维护事务执行过程中加锁的索引页面
-    std::shared_ptr<std::deque<Page*>> index_deleted_page_set_;    // 维护事务执行过程中删除的索引页面
+    std::shared_ptr<std::deque<void*>> index_latch_page_set_;          // 维护事务执行过程中加锁的索引页面
+    std::shared_ptr<std::deque<void*>> index_deleted_page_set_;    // 维护事务执行过程中删除的索引页面
 
   std::atomic<timestamp_t> read_ts_{0};
   /** 提交时间戳 */

@@ -14,6 +14,7 @@ See the Mulan PSL v2 for more details. */
 #include <unordered_map>
 #include "log_manager.h"
 #include "storage/disk_manager.h"
+#include "storage/buffer_pool_manager.h"
 #include "system/sm_manager.h"
 
 class RedoLogsInPage {

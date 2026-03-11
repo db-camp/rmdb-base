@@ -165,7 +165,7 @@ public:
         printf("insert record\n");
         LogRecord::format_print();
         printf("insert_value: %s\n", insert_value_.data);
-        printf("insert rid: %d, %d\n", rid_.page_no, rid_.slot_no);
+        printf("insert rid: row_id=%lld\n", rid_.row_id);
         printf("table name: %s\n", table_name_);
     }
 

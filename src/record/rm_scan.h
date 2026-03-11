@@ -10,19 +10,23 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include <memory>
 #include "rm_defs.h"
+#include "lsm/lsm_iterator.h"
+#include "lsm/key_encoding.h"
 
 class RmFileHandle;
 
 class RmScan : public RecScan {
-    const RmFileHandle *file_handle_;
+    std::unique_ptr<lsm::LsmIterator> iter_;
+    int table_id_;
     Rid rid_;
+    bool end_;
+
 public:
-    RmScan(const RmFileHandle *file_handle);
+    RmScan(const RmFileHandle* file_handle);
 
     void next() override;
-
     bool is_end() const override;
-
     Rid rid() const override;
 };

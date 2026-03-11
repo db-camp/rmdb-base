@@ -44,10 +44,11 @@ struct IndexMeta {
     std::string tab_name;           // 索引所属表名称
     int col_tot_len;                // 索引字段长度总和
     int col_num;                    // 索引字段数量
+    int index_id;                   // LSM engine index ID
     std::vector<ColMeta> cols;      // 索引包含的字段
 
     friend std::ostream &operator<<(std::ostream &os, const IndexMeta &index) {
-        os << index.tab_name << " " << index.col_tot_len << " " << index.col_num;
+        os << index.tab_name << " " << index.col_tot_len << " " << index.col_num << " " << index.index_id;
         for(auto& col: index.cols) {
             os << "\n" << col;
         }
@@ -55,7 +56,7 @@ struct IndexMeta {
     }
 
     friend std::istream &operator>>(std::istream &is, IndexMeta &index) {
-        is >> index.tab_name >> index.col_tot_len >> index.col_num;
+        is >> index.tab_name >> index.col_tot_len >> index.col_num >> index.index_id;
         for(int i = 0; i < index.col_num; ++i) {
             ColMeta col;
             is >> col;
@@ -68,14 +69,19 @@ struct IndexMeta {
 /* 表元数据 */
 struct TabMeta {
     std::string name;                   // 表名称
+    int table_id;                       // LSM engine table ID
+    int64_t next_row_id;               // next row_id to allocate
     std::vector<ColMeta> cols;          // 表包含的字段
     std::vector<IndexMeta> indexes;     // 表上建立的索引
 
-    TabMeta(){}
+    TabMeta() : table_id(-1), next_row_id(0) {}
 
     TabMeta(const TabMeta &other) {
         name = other.name;
+        table_id = other.table_id;
+        next_row_id = other.next_row_id;
         for(auto col : other.cols) cols.push_back(col);
+        indexes = other.indexes;
     }
 
     /* 判断当前表中是否存在名为col_name的字段 */
@@ -125,7 +131,7 @@ struct TabMeta {
     }
 
     friend std::ostream &operator<<(std::ostream &os, const TabMeta &tab) {
-        os << tab.name << '\n' << tab.cols.size() << '\n';
+        os << tab.name << '\n' << tab.table_id << ' ' << tab.next_row_id << '\n' << tab.cols.size() << '\n';
         for (auto &col : tab.cols) {
             os << col << '\n';  // col是ColMeta类型，然后调用重载的ColMeta的操作符<<
         }
@@ -138,7 +144,7 @@ struct TabMeta {
 
     friend std::istream &operator>>(std::istream &is, TabMeta &tab) {
         size_t n;
-        is >> tab.name >> n;
+        is >> tab.name >> tab.table_id >> tab.next_row_id >> n;
         for (size_t i = 0; i < n; i++) {
             ColMeta col;
             is >> col;
@@ -162,6 +168,8 @@ class DbMeta {
    private:
     std::string name_;                      // 数据库名称
     std::map<std::string, TabMeta> tabs_;   // 数据库中包含的表
+    int next_table_id_ = 1;                // next table_id to assign
+    int next_index_id_ = 1;               // next index_id to assign
 
    public:
     // DbMeta(std::string name) : name_(name) {}
@@ -185,7 +193,8 @@ class DbMeta {
 
     // 重载操作符 <<
     friend std::ostream &operator<<(std::ostream &os, const DbMeta &db_meta) {
-        os << db_meta.name_ << '\n' << db_meta.tabs_.size() << '\n';
+        os << db_meta.name_ << '\n' << db_meta.next_table_id_ << ' ' << db_meta.next_index_id_ << '\n'
+           << db_meta.tabs_.size() << '\n';
         for (auto &entry : db_meta.tabs_) {
             os << entry.second << '\n';
         }
@@ -194,7 +203,7 @@ class DbMeta {
 
     friend std::istream &operator>>(std::istream &is, DbMeta &db_meta) {
         size_t n;
-        is >> db_meta.name_ >> n;
+        is >> db_meta.name_ >> db_meta.next_table_id_ >> db_meta.next_index_id_ >> n;
         for (size_t i = 0; i < n; i++) {
             TabMeta tab;
             is >> tab;
